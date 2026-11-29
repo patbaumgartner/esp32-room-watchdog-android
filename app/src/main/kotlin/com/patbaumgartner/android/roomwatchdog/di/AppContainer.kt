@@ -11,6 +11,7 @@ import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyMessage
 import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyStream
 import com.patbaumgartner.android.roomwatchdog.data.settings.SettingsRepository
 import com.patbaumgartner.android.roomwatchdog.notifications.AlertNotifier
+import com.patbaumgartner.android.roomwatchdog.notifications.NotificationMuteController
 import com.patbaumgartner.android.roomwatchdog.recordings.RecordingStore
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
     val events = EventStore(context)
     val recordings = RecordingStore(context)
     val notifier = AlertNotifier(context)
+    val mute = NotificationMuteController(context, settings, notifier)
 
     private val apiHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

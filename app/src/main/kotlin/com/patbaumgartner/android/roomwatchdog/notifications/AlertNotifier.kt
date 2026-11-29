@@ -48,7 +48,7 @@ class AlertNotifier(private val context: Context) {
         manager.createNotificationChannels(listOf(alerts, status))
     }
 
-    fun foregroundNotification(state: String, detail: String?) =
+    fun foregroundNotification(state: String, detail: String?, muted: Boolean) =
         NotificationCompat.Builder(context, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_notification_headphones)
             .setContentTitle(state)
@@ -60,10 +60,17 @@ class AlertNotifier(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setColor(ContextCompat.getColor(context, R.color.notification_accent))
             .setContentIntent(openApp(AutoStart.NONE))
+            .addAction(
+                0,
+                context.getString(
+                    if (muted) R.string.action_unmute_notifications else R.string.action_mute_notifications,
+                ),
+                muteAction(),
+            )
             .build()
 
     fun notifyEvent(event: WatchdogEvent, roomName: String) {
-        if (AppVisibility.isAttendingRoom) {
+        if (AppVisibility.isAlertSuppressed) {
             cancelEventAlerts()
             return
         }
@@ -114,6 +121,15 @@ class AlertNotifier(private val context: Context) {
         return action.takeIf { trusted }
     }
 
+    /** Allows only the immutable PendingIntent above to drive the notification's mute action. */
+    fun muteFrom(intent: Intent?): Boolean {
+        val suppliedToken = intent?.getStringExtra(EXTRA_MUTE_TOKEN) ?: return false
+        return MessageDigest.isEqual(
+            suppliedToken.toByteArray(Charsets.UTF_8),
+            intentToken.toByteArray(Charsets.UTF_8),
+        )
+    }
+
     /** Clears every event alert, leaving the silent foreground notification untouched. */
     fun cancelEventAlerts() {
         manager.cancel(ID_PRESENCE)
@@ -141,6 +157,18 @@ class AlertNotifier(private val context: Context) {
         WatchdogEventType.CalibrationStarted -> context.getString(R.string.alert_calibrating, roomName)
         WatchdogEventType.PresenceCleared -> context.getString(R.string.alert_cleared, roomName)
         WatchdogEventType.Unknown -> roomName
+    }
+
+    private fun muteAction(): PendingIntent {
+        val intent = Intent()
+            .setClassName(context, MUTE_RECEIVER)
+            .putExtra(EXTRA_MUTE_TOKEN, intentToken)
+        return PendingIntent.getBroadcast(
+            context,
+            MUTE_ACTION_REQUEST,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun openApp(autoStart: String): PendingIntent {
@@ -173,8 +201,11 @@ class AlertNotifier(private val context: Context) {
         const val ID_STATE = 4
         const val EXTRA_AUTO_START = "auto_start"
         private const val EXTRA_INTENT_TOKEN = "notification_intent_token"
+        private const val EXTRA_MUTE_TOKEN = "mute_intent_token"
         private const val ACTION_OPEN = "com.patbaumgartner.android.roomwatchdog.OPEN"
         private const val MAIN_ACTIVITY = "com.patbaumgartner.android.roomwatchdog.ui.MainActivity"
+        private const val MUTE_RECEIVER = "com.patbaumgartner.android.roomwatchdog.notifications.MuteActionReceiver"
+        private const val MUTE_ACTION_REQUEST = 7
         private const val PREFERENCES = "watchdog_notification_intents"
         private const val KEY_INTENT_TOKEN = "token"
         private const val INTENT_TOKEN_BYTES = 32

@@ -32,6 +32,20 @@ class SettingsRepository(context: Context) {
 
     val current: WatchdogConfig get() = _config.value
 
+    /**
+     * An elapsed deadline is equivalent to "not muted". Reading it that way means a mute that
+     * expired while the process was dead never comes back on the next start.
+     */
+    val muteUntilMillis: Long
+        get() {
+            val stored = prefs.getLong(KEY_MUTE_UNTIL, 0)
+            return if (stored != MuteDuration.INDEFINITE_MILLIS && stored <= System.currentTimeMillis()) {
+                0
+            } else {
+                stored
+            }
+        }
+
     /** Debug builds prefill from local.properties so development needs no typing. */
     fun developerDefaults() = WatchdogConfig(
         roomName = BuildConfig.DEV_ROOM_NAME.ifBlank { defaultRoomName },
@@ -70,6 +84,20 @@ class SettingsRepository(context: Context) {
         _config.value = _config.value.copy(lastMessageId = id)
     }
 
+    fun lastMuteDuration(): MuteDuration = runCatching {
+        MuteDuration.valueOf(prefs.getString(KEY_MUTE_DURATION, MuteDuration.EndOfWorkday.name).orEmpty())
+    }.getOrDefault(MuteDuration.EndOfWorkday)
+
+    @Synchronized
+    fun rememberMuteDuration(duration: MuteDuration) {
+        prefs.edit { putString(KEY_MUTE_DURATION, duration.name) }
+    }
+
+    @Synchronized
+    fun setMuteUntil(millis: Long) {
+        prefs.edit { putLong(KEY_MUTE_UNTIL, millis) }
+    }
+
     private companion object {
         const val KEY_ROOM = "room_name"
         const val KEY_DEVICE_URL = "device_url"
@@ -77,5 +105,7 @@ class SettingsRepository(context: Context) {
         const val KEY_LAST_MESSAGE = "last_message_id"
         const val KEY_API_TOKEN = "api_token"
         const val KEY_GOTIFY_TOKEN = "gotify_client_token"
+        const val KEY_MUTE_UNTIL = "mute_until_millis"
+        const val KEY_MUTE_DURATION = "mute_duration"
     }
 }

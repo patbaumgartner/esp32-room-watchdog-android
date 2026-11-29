@@ -11,6 +11,7 @@ class AppVisibilityTest {
     fun drain() {
         repeat(8) { AppVisibility.onLeaveForeground() }
         AppVisibility.onListeningStopped()
+        AppVisibility.onMuteChanged(false)
     }
 
     @Test
@@ -64,5 +65,25 @@ class AppVisibilityTest {
         AppVisibility.onLeaveForeground()
 
         assertTrue(AppVisibility.isAttendingRoom)
+    }
+
+    @Test
+    fun `a muted phone suppresses alerts while the app is in the background`() {
+        AppVisibility.onMuteChanged(true)
+
+        assertFalse("being on screen is a separate condition", AppVisibility.isAttendingRoom)
+        assertTrue("mute suppresses alerts on its own", AppVisibility.isAlertSuppressed)
+
+        AppVisibility.onMuteChanged(false)
+        assertFalse(AppVisibility.isAlertSuppressed)
+    }
+
+    @Test
+    fun `unmuting does not undo the live-screen rule`() {
+        AppVisibility.onMuteChanged(true)
+        AppVisibility.onEnterForeground()
+        AppVisibility.onMuteChanged(false)
+
+        assertTrue("the screen still suppresses alerts", AppVisibility.isAlertSuppressed)
     }
 }

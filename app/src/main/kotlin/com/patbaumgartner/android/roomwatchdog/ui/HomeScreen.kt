@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.patbaumgartner.android.roomwatchdog.audio.StreamError
 import com.patbaumgartner.android.roomwatchdog.audio.StreamPhase
 import com.patbaumgartner.android.roomwatchdog.R
+import com.patbaumgartner.android.roomwatchdog.data.settings.MuteDuration
 import com.patbaumgartner.android.roomwatchdog.ui.theme.WatchdogTheme
 import kotlin.math.min
 import kotlin.math.sin
@@ -74,6 +75,24 @@ internal fun HomeScreen(state: HomeState, viewModel: AppViewModel) {
     val presence = state.presenceDetected
     val sound = state.soundDetected
     var menuExpanded by remember { mutableStateOf(false) }
+    var muteMenuExpanded by remember { mutableStateOf(false) }
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(state.mute.untilMillis) {
+        if (state.mute.untilMillis == null) return@LaunchedEffect
+        while (true) {
+            delay(MUTE_TICK_MS)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val muteLabel = when {
+        !state.mute.active -> null
+        state.mute.isIndefinite -> stringResource(R.string.mute_indefinite)
+        else -> {
+            val minutes = ((state.mute.untilMillis!! - nowMillis) / MINUTE_MS).coerceAtLeast(0)
+            stringResource(R.string.mute_remaining, (minutes / 60).toInt(), (minutes % 60).toInt())
+        }
+    }
 
     val headline = when {
         isConnecting -> stringResource(R.string.state_connecting)
@@ -121,26 +140,88 @@ internal fun HomeScreen(state: HomeState, viewModel: AppViewModel) {
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(WatchdogIcons.MoreHoriz, contentDescription = stringResource(R.string.menu_more))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    IconButton(
+                        onClick = {
+                            if (state.mute.active) {
+                                viewModel.unmuteNotifications()
+                            } else {
+                                muteMenuExpanded = true
+                            }
+                        },
+                    ) {
+                        Icon(
+                            if (state.mute.active) WatchdogIcons.NotificationsOff else WatchdogIcons.NotificationsNone,
+                            contentDescription = stringResource(
+                                if (state.mute.active) {
+                                    R.string.cd_unmute_notifications
+                                } else {
+                                    R.string.cd_mute_notifications
+                                },
+                            ),
+                            tint = if (state.mute.active) {
+                                WatchdogTheme.accents.warning
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = muteMenuExpanded,
+                        onDismissRequest = { muteMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mute_for_one_hour)) },
+                            onClick = {
+                                muteMenuExpanded = false
+                                viewModel.muteNotifications(MuteDuration.OneHour)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mute_for_four_hours)) },
+                            onClick = {
+                                muteMenuExpanded = false
+                                viewModel.muteNotifications(MuteDuration.FourHours)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mute_until_evening)) },
+                            onClick = {
+                                muteMenuExpanded = false
+                                viewModel.muteNotifications(MuteDuration.EndOfWorkday)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mute_indefinitely)) },
+                            onClick = {
+                                muteMenuExpanded = false
+                                viewModel.muteNotifications(MuteDuration.Indefinite)
+                            },
+                        )
+                    }
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_calibrate)) },
-                        leadingIcon = { Icon(WatchdogIcons.Tune, contentDescription = null) },
-                        onClick = { menuExpanded = false; viewModel.calibrate() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_recordings)) },
-                        leadingIcon = { Icon(WatchdogIcons.PlayArrow, contentDescription = null) },
-                        onClick = { menuExpanded = false; viewModel.openRecordings() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_settings)) },
-                        leadingIcon = { Icon(WatchdogIcons.Settings, contentDescription = null) },
-                        onClick = { menuExpanded = false; viewModel.openSettings() },
-                    )
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(WatchdogIcons.MoreHoriz, contentDescription = stringResource(R.string.menu_more))
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_calibrate)) },
+                            leadingIcon = { Icon(WatchdogIcons.Tune, contentDescription = null) },
+                            onClick = { menuExpanded = false; viewModel.calibrate() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_recordings)) },
+                            leadingIcon = { Icon(WatchdogIcons.PlayArrow, contentDescription = null) },
+                            onClick = { menuExpanded = false; viewModel.openRecordings() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_settings)) },
+                            leadingIcon = { Icon(WatchdogIcons.Settings, contentDescription = null) },
+                            onClick = { menuExpanded = false; viewModel.openSettings() },
+                        )
+                    }
                 }
             }
         }
@@ -163,7 +244,7 @@ internal fun HomeScreen(state: HomeState, viewModel: AppViewModel) {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 40.dp),
         )
-        RoomSignalIndicators(presence = presence, sound = sound)
+        RoomSignalIndicators(presence = presence, sound = sound, muteLabel = muteLabel)
 
         Spacer(Modifier.height(28.dp))
         AudioWave(
@@ -257,7 +338,7 @@ internal fun HomeScreen(state: HomeState, viewModel: AppViewModel) {
 
 
 @Composable
-private fun RoomSignalIndicators(presence: Boolean, sound: Boolean) {
+private fun RoomSignalIndicators(presence: Boolean, sound: Boolean, muteLabel: String?) {
     Box(
         modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 12.dp),
         contentAlignment = Alignment.Center,
@@ -274,6 +355,13 @@ private fun RoomSignalIndicators(presence: Boolean, sound: Boolean) {
                 SignalIndicator(
                     label = stringResource(R.string.signal_noise),
                     icon = WatchdogIcons.GraphicEq,
+                    color = WatchdogTheme.accents.warning,
+                )
+            }
+            if (muteLabel != null) {
+                SignalIndicator(
+                    label = muteLabel,
+                    icon = WatchdogIcons.NotificationsOff,
                     color = WatchdogTheme.accents.warning,
                 )
             }
@@ -336,6 +424,8 @@ private fun distanceText(distanceCm: Int): String = if (distanceCm <= 0) {
 
 private const val WAVE_BARS = 44
 private const val WAVE_FRAME_MS = 70L
+private const val MINUTE_MS = 60_000L
+private const val MUTE_TICK_MS = 30_000L
 
 /**
  * A rolling waveform that never stops moving: it breathes gently in a silent room and swells with

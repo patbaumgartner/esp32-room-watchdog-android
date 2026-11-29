@@ -4,6 +4,12 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## Unreleased
 
+### Added
+
+- Mute notifications from Home for an hour, four hours, until 18:00 or until turned back on.
+  The Quick Settings tile and the connection notification's action use the same persisted state,
+  and events are still recorded and shown in the app while muted.
+
 ### Fixed
 
 - Direct no-port HTTP audio follows the valid port announced by the current endpoint, with a
