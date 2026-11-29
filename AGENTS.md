@@ -115,9 +115,11 @@ moves it more than it claims to, is broken however green the unit tests are.
 - No logging at all — no `android.util.Log`, no `println`. Failures become state
   (`HomeState.error`) or are recovered deliberately. See *Observing behaviour* for how to
   inspect a running build without it.
-- Alerts are suppressed while `AppVisibility.isAttendingRoom` — the UI is on screen *or* a
-  listening session is running. Keep that rule in `AppVisibility`; both the service and the
-  notifier consult it, and a second copy of the condition will drift.
+- Alerts are suppressed while `AppVisibility.isAlertSuppressed` — the UI is on screen, a
+  listening session is running, or notifications are muted. `isAttendingRoom` still means only the
+  first two; the mute flag is mirrored from `NotificationMuteController` at every change. Keep that
+  rule in `AppVisibility`; both the service and the notifier consult it, and a second copy of the
+  condition will drift. Events are recorded before suppression, so mute never loses history.
 - Network clients return `Result<T>` and map failures onto a typed `XException(kind)` with a
   nested `Kind` enum. HTTP status mapping is explicit (`401/403 → Auth`, `409 → Busy`).
 - British spelling (`Unauthorised`, `behaviour`), `internal` for module-private API, trailing

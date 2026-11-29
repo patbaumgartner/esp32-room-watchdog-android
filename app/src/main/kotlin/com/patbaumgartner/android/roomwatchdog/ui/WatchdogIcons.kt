@@ -39,6 +39,12 @@ internal object WatchdogIcons {
     val MoreHoriz: ImageVector
         @Composable get() = ImageVector.vectorResource(R.drawable.ic_more_horiz)
 
+    val NotificationsNone: ImageVector
+        @Composable get() = ImageVector.vectorResource(R.drawable.ic_notifications_none)
+
+    val NotificationsOff: ImageVector
+        @Composable get() = ImageVector.vectorResource(R.drawable.ic_notifications_off)
+
     val PersonOutline: ImageVector
         @Composable get() = ImageVector.vectorResource(R.drawable.ic_person_outline)
 

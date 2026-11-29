@@ -20,6 +20,8 @@ import com.patbaumgartner.android.roomwatchdog.data.device.TelemetryStream
 import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyClient
 import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyException
 import com.patbaumgartner.android.roomwatchdog.data.model.latestRoomSignals
+import com.patbaumgartner.android.roomwatchdog.data.settings.MuteDuration
+import com.patbaumgartner.android.roomwatchdog.data.settings.MuteStatus
 import com.patbaumgartner.android.roomwatchdog.data.settings.WatchdogConfig
 import com.patbaumgartner.android.roomwatchdog.notifications.AlertNotifier
 import com.patbaumgartner.android.roomwatchdog.service.AlertConnectionService
@@ -57,6 +59,7 @@ data class HomeState(
     val lastUpdated: Long? = null,
     val connected: Boolean = false,
     val stream: StreamStatus = StreamStatus(),
+    val mute: MuteStatus = MuteStatus(),
     val level: Float = 0f,
     val presenceDetected: Boolean = false,
     val soundDetected: Boolean = false,
@@ -111,6 +114,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         HomeState(
             screen = AppScreen.Home,
             config = settings.current,
+            mute = app.container.mute.status.value,
             setup = setupFrom(
                 if (settings.current.isConfigured) settings.current else settings.developerDefaults(),
             ),
@@ -130,6 +134,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         level = level,
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            app.container.mute.status.collect { status ->
+                _state.update { it.copy(mute = status) }
             }
         }
         viewModelScope.launch {
@@ -471,6 +480,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             delay(250)
             refreshStatus()
         }
+    }
+
+    fun muteNotifications(duration: MuteDuration) {
+        app.container.mute.mute(duration)
+        showMessage(app.getString(R.string.message_muted))
+    }
+
+    fun unmuteNotifications() {
+        app.container.mute.unmute()
+        showMessage(app.getString(R.string.message_unmuted))
     }
 
     fun startRecording() = stream.startRecording()

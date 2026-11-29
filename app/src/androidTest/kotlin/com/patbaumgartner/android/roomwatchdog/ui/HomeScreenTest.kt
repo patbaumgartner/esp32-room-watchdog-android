@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.patbaumgartner.android.roomwatchdog.R
+import com.patbaumgartner.android.roomwatchdog.RoomWatchdogApp
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,10 +26,28 @@ class HomeScreenTest {
 
     private fun str(res: Int) = compose.activity.getString(res)
 
+    @After
+    fun resetMute() {
+        (compose.activity.application as RoomWatchdogApp).container.mute.unmute()
+    }
+
     @Test
     fun homeShowsSetupPromptWhenNotConfigured() {
         compose.onNodeWithText(str(R.string.state_tap_setup)).assertIsDisplayed()
         compose.onNodeWithText(str(R.string.default_room)).assertIsDisplayed()
+    }
+
+    @Test
+    fun muteButtonOffersDurationsAndUnmutesAgain() {
+        compose.onNodeWithContentDescription(str(R.string.cd_mute_notifications)).performClick()
+        compose.onNodeWithText(str(R.string.mute_for_one_hour)).assertIsDisplayed()
+        compose.onNodeWithText(str(R.string.mute_until_evening)).assertIsDisplayed()
+
+        compose.onNodeWithText(str(R.string.mute_for_four_hours)).performClick()
+        compose.onNodeWithContentDescription(str(R.string.cd_unmute_notifications)).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription(str(R.string.cd_unmute_notifications)).performClick()
+        compose.onNodeWithContentDescription(str(R.string.cd_mute_notifications)).assertIsDisplayed()
     }
 
     @Test
