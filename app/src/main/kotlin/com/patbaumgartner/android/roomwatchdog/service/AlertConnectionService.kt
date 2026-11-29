@@ -53,6 +53,9 @@ class AlertConnectionService : Service() {
         super.onCreate()
         app = application as RoomWatchdogApp
         startForeground(getString(R.string.status_connecting), null)
+        scope.launch {
+            app.container.mute.status.collect { refreshForeground() }
+        }
         registerNetworkCallback()
     }
 
@@ -92,14 +95,14 @@ class AlertConnectionService : Service() {
             onOpen = {
                 attempt = 0
                 state.value = ConnectionState.Connected
-                startForeground(getString(R.string.status_connected), config.roomName)
+                refreshForeground()
                 scope.launch { syncMissed(config) }
             },
             onMessage = { message -> scope.launch { handle(message.toWatchdogEvent(), config) } },
             onClosed = { unauthorised ->
                 if (unauthorised) {
                     state.value = ConnectionState.Unauthorised
-                    startForeground(getString(R.string.status_action_required), null)
+                    refreshForeground()
                 } else {
                     scheduleReconnect()
                 }
@@ -121,7 +124,7 @@ class AlertConnectionService : Service() {
     private fun scheduleReconnect() {
         if (reconnectJob?.isActive == true) return
         state.value = ConnectionState.Reconnecting
-        startForeground(getString(R.string.status_reconnecting), null)
+        refreshForeground()
         val delayMillis = backoffMillis(attempt++)
         reconnectJob = scope.launch {
             delay(delayMillis)
@@ -145,16 +148,37 @@ class AlertConnectionService : Service() {
         }
         if (!app.container.events.record(event)) return
         app.container.settings.rememberMessageId(event.messageId)
-        if (AppVisibility.isAttendingRoom) {
-            // The live screen, or the audio already playing, says this better than a banner would.
+        if (AppVisibility.isAlertSuppressed) {
+            // The live screen, the audio already playing, or a deliberate mute says this better than
+            // a banner would. The event is already recorded, so Home still shows it.
             app.container.notifier.cancelEventAlerts()
             return
         }
         app.container.notifier.notifyEvent(event, config.roomName.ifBlank { getString(R.string.app_name) })
     }
 
+    /** Keeps the connection state and the mute action on the ongoing notification in step. */
+    private fun refreshForeground() {
+        val title = when (state.value) {
+            ConnectionState.Connecting -> R.string.status_connecting
+            ConnectionState.Connected -> R.string.status_connected
+            ConnectionState.Reconnecting -> R.string.status_reconnecting
+            ConnectionState.Unauthorised -> R.string.status_action_required
+        }
+        val detail = if (state.value == ConnectionState.Connected) {
+            app.container.settings.current.roomName.ifBlank { null }
+        } else {
+            null
+        }
+        startForeground(getString(title), detail)
+    }
+
     private fun startForeground(title: String, detail: String?) {
-        val notification = app.container.notifier.foregroundNotification(title, detail)
+        val notification = app.container.notifier.foregroundNotification(
+            title,
+            detail,
+            app.container.mute.isMuted,
+        )
         ServiceCompat.startForeground(
             this,
             AlertNotifier.ID_FOREGROUND,

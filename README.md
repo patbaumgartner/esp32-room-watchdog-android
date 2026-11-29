@@ -28,6 +28,9 @@ hand.
 - Local AAC/M4A recording with playback, sharing, renaming, and deletion
 - Background notifications for presence and sound events, suppressed while the
   app is visible
+- Mute alerts for an hour, four hours, until 18:00 or until you turn them back
+  on, from Home, the Quick Settings tile or the connection notification; events
+  still appear in the app while muted
 - In-app presence and recent-noise indicators
 - Notification actions that start listening or recording after an explicit tap
 - System-aware light and dark themes

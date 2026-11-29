@@ -44,6 +44,22 @@
                 android:value="Maintains the connection to the user's self-hosted Gotify server so room presence alerts arrive instantly. The ongoing notification shows the current connection state." />
         </service>
 
+        <service
+            android:name=".notifications.MuteTileService"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <receiver
+            android:name=".notifications.MuteActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".service.BootReceiver"
             android:exported="true">

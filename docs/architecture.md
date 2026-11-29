@@ -27,6 +27,9 @@ small; dependencies flow from UI and services toward data and platform adapters.
   encrypts tokens with Android Keystore AES-GCM.
 - `notifications/AlertNotifier` owns channels, event notifications, and
   authenticated notification action intents.
+- `notifications/NotificationMuteController` owns the persisted mute deadline and
+  mirrors it into `AppVisibility`; Home, the Quick Settings tile and the
+  notification action all read that one state.
 
 `AppContainer` constructs the process-wide object graph. REST clients have finite
 call timeouts. The live clients keep the call itself unbounded, because a session
@@ -39,8 +42,10 @@ few milliseconds of data away.
 ```text
 ESP32 -> Gotify -> AlertConnectionService -> WatchdogEvent parser
                                       |-> EventStore
-                                      `-> AlertNotifier -> notification action
+                                      `-> AppVisibility.isAlertSuppressed?
+                                             `-> AlertNotifier -> notification action
                                                                `-> AppViewModel
+                                             `-> muted: drop the banner, keep the event
 
 ESP32 /ws -> TelemetryStream -> AppViewModel (live room state, sound events)
 
