@@ -79,6 +79,13 @@ private val Trim = LineHeightStyle(
     trim = LineHeightStyle.Trim.None,
 )
 
+/**
+ * The complete Manrope type scale.
+ *
+ * Every slot Material 3 exposes is defined on purpose: an omitted slot falls
+ * back to the platform font (Roboto), which makes names, metadata and body
+ * text disagree with each other. Keep this list complete when adding a screen.
+ */
 private fun typography(family: FontFamily) = Typography(
     displayLarge = TextStyle(
         fontFamily = family,
@@ -88,6 +95,36 @@ private fun typography(family: FontFamily) = Typography(
         letterSpacing = (-0.8).sp,
         lineHeightStyle = Trim,
     ),
+    displayMedium = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Light,
+        fontSize = 40.sp,
+        lineHeight = 46.sp,
+        letterSpacing = (-0.6).sp,
+        lineHeightStyle = Trim,
+    ),
+    displaySmall = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Light,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.4).sp,
+        lineHeightStyle = Trim,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Medium,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Medium,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
+    ),
     headlineSmall = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Medium,
@@ -95,11 +132,23 @@ private fun typography(family: FontFamily) = Typography(
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp,
     ),
+    titleLarge = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+    ),
     titleMedium = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 22.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = family,
@@ -113,19 +162,37 @@ private fun typography(family: FontFamily) = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
+    bodySmall = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+    ),
     labelLarge = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.6.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
         letterSpacing = 0.4.sp,
     ),
 )
+
+/** Exposed for tests so an incomplete scale cannot regress silently. */
+internal val WatchdogTypography: Typography = typography(WatchdogFontFamily)
 
 @Composable
 fun RoomWatchdogTheme(
@@ -140,7 +207,7 @@ fun RoomWatchdogTheme(
     CompositionLocalProvider(LocalWatchdogAccents provides accents) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkScheme else LightScheme,
-            typography = typography(WatchdogFontFamily),
+            typography = WatchdogTypography,
             content = content,
         )
     }
