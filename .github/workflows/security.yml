@@ -53,6 +53,8 @@ jobs:
         with:
           languages: java-kotlin
           build-mode: manual
+          # Use nightly until a stable CodeQL bundle supports Kotlin 2.5.
+          tools: nightly
 
       - name: Build analyzed sources
         run: ./gradlew --no-daemon --no-build-cache :app:assembleDebug
