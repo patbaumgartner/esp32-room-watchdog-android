@@ -53,11 +53,12 @@ jobs:
         with:
           languages: java-kotlin
           build-mode: manual
-          # Use nightly until a stable CodeQL bundle supports Kotlin 2.5.
-          tools: nightly
 
       - name: Build analyzed sources
-        run: ./gradlew --no-daemon --no-build-cache :app:assembleDebug
+        run: |
+          # CodeQL 2.27.6 cannot extract with Kotlin 2.5; use 2.4.21 only for this scan.
+          sed -i 's/^kotlin = "2.5.0"$/kotlin = "2.4.21"/' gradle/libs.versions.toml
+          ./gradlew --no-daemon --no-build-cache :app:assembleDebug
 
       - name: Analyze
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3  # v4
