@@ -24,6 +24,14 @@ class TelemetryStream(
     @Volatile
     private var active = false
 
+    /** The last time a telemetry frame was received, in milliseconds since epoch. */
+    @Volatile
+    private var lastFrameAtMillis = 0L
+
+    /** The heartbeat interval in milliseconds, default 2000. */
+    @Volatile
+    private var heartbeatMs = 2_000L
+
     fun connect() {
         if (active) return
         active = true
@@ -41,6 +49,19 @@ class TelemetryStream(
         socket = null
     }
 
+    /** Returns the last time a telemetry frame was received. */
+    fun lastFrameAtMillis(): Long = lastFrameAtMillis
+
+    /** Returns the heartbeat interval in milliseconds. */
+    fun heartbeatMillis(): Long = heartbeatMs
+
+    /** Returns true if the connection appears stale (no frames for 5x heartbeat interval). */
+    fun isStale(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (!active) return false
+        val sinceLastFrame = nowMillis - lastFrameAtMillis
+        return sinceLastFrame > heartbeatMs * 5
+    }
+
     /** Asks the device to re-baseline the radar; the room has to be empty for it to mean anything. */
     fun requestCalibration(): Boolean = socket?.send("calibrate") == true
 
@@ -52,7 +73,13 @@ class TelemetryStream(
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (!active) return
-            parseTelemetryFrame(text)?.let(onFrame)
+            lastFrameAtMillis = System.currentTimeMillis()
+            parseTelemetryFrame(text)?.let { frame ->
+                if (frame is TelemetryFrame.Hello) {
+                    heartbeatMs = frame.heartbeatMs
+                }
+                onFrame(frame)
+            }
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
