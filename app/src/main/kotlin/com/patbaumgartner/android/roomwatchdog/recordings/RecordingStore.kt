@@ -38,6 +38,7 @@ class RecordingStore(context: Context) {
 
     fun fileOf(recording: Recording) = File(directory, recording.fileName)
 
+    @Synchronized
     fun add(file: File, durationMs: Long, sizeBytes: Long, startedAtMillis: Long): Recording {
         val recording = Recording(
             id = file.nameWithoutExtension,
@@ -51,12 +52,14 @@ class RecordingStore(context: Context) {
         return recording
     }
 
+    @Synchronized
     fun rename(id: String, displayName: String) {
         val name = displayName.trim()
         if (name.isEmpty()) return
         write(_recordings.value.map { if (it.id == id) it.copy(displayName = name) else it })
     }
 
+    @Synchronized
     fun delete(id: String): Boolean {
         val recording = _recordings.value.firstOrNull { it.id == id } ?: return false
         val file = fileOf(recording)
@@ -87,6 +90,7 @@ class RecordingStore(context: Context) {
             .filter { File(directory, it.fileName).exists() }
     }
 
+    @Synchronized
     private fun write(recordings: List<Recording>) {
         prefs.edit { putString(KEY, json.encodeToString(recordings)) }
         _recordings.value = recordings
