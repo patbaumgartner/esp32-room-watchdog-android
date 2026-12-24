@@ -43,3 +43,6 @@ Thumbs.db
 *.log
 *.swp
 *~
+
+# Test-only mock TLS keystore (localhost, password in the test source)
+!app/src/test/resources/mock-tls-keystore.p12
