@@ -94,7 +94,7 @@ class GotifyClient(private val http: OkHttpClient) {
 
     companion object {
         const val APPLICATION_TOKEN_PREFIX = "gtfya."
-        private const val MAX_MESSAGES = 200
+        const val MAX_MESSAGES = 200
         private const val MAX_BODY_BYTES = 1L * 1024 * 1024
     }
 }
