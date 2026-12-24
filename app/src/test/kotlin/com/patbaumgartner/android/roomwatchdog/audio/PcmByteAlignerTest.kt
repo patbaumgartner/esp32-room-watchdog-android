@@ -14,7 +14,7 @@ class PcmByteAlignerTest {
 
         // No carry initially, so just read directly
         val prepared = aligner.prepareRead(buffer, 0, 1024)
-        assertEquals(1024.0, prepared.toDouble())
+        assertEquals(1024, prepared)
 
         // Write 1024 bytes (no prior carry)
         for (i in 0 until 1024) {
@@ -22,7 +22,7 @@ class PcmByteAlignerTest {
         }
 
         val toProcess = aligner.finalizeRead(buffer, 1024)
-        assertEquals(1024, toProcess.toDouble())
+        assertEquals(1024, toProcess)
         assertFalse("even read should not have carry", aligner.hasCarry)
     }
 
@@ -36,12 +36,12 @@ class PcmByteAlignerTest {
         for (i in 0 until 101) buffer[i] = i.toByte()
 
         val aligned1 = aligner.finalizeRead(buffer, prepared1)
-        assertEquals(100, aligned1.toDouble())
+        assertEquals(100, aligned1)
         assertTrue("odd read should have carry", aligner.hasCarry)
 
         // Next read: prepare with carry
         val prepared2 = aligner.prepareRead(buffer, 0, 100)
-        assertEquals(101.0, prepared2.toDouble()) // 1 carry + 100 new
+        assertEquals(101, prepared2) // 1 carry + 100 new
 
         // Write 100 new bytes
         for (i in 0 until 100) {
@@ -49,7 +49,7 @@ class PcmByteAlignerTest {
         }
 
         val aligned2 = aligner.finalizeRead(buffer, prepared2)
-        assertEquals(100, aligned2.toDouble())
+        assertEquals(100, aligned2)
     }
 
     @Test
@@ -65,15 +65,16 @@ class PcmByteAlignerTest {
         val prepared1 = aligner.prepareRead(buffer, 0, 5)
         for (i in 0 until 5) buffer[i] = (0x01 + i).toByte()
         val aligned1 = aligner.finalizeRead(buffer, prepared1)
-        assertEquals(4, aligned1.toDouble())
+        assertEquals(4, aligned1)
         for (i in 0 until aligned1) resultBytes.add(buffer[i])
 
         // Read 2: prepare with carry, read 7 new bytes, total 8
         val prepared2 = aligner.prepareRead(buffer, 0, 7)
-        // buffer[0] now has the carry (0x05)
-        for (i in 0 until 7) buffer[i] = (0x06 + i).toByte()
+        // buffer[0] now holds the carry (0x05); write the new bytes after it
+        val writeStart = if (aligner.hasCarry) 1 else 0
+        for (i in 0 until 7) buffer[writeStart + i] = (0x06 + i).toByte()
         val aligned2 = aligner.finalizeRead(buffer, prepared2)
-        assertEquals(8, aligned2.toDouble())
+        assertEquals(8, aligned2)
         for (i in 0 until aligned2) resultBytes.add(buffer[i])
 
         // Verify the aligned bytes preserve sample order
@@ -113,7 +114,7 @@ class PcmByteAlignerTest {
 
         // Next even read should start fresh
         val prepared2 = aligner.prepareRead(buffer, 0, 4)
-        assertEquals(4.0, prepared2.toDouble())
+        assertEquals(4, prepared2)
     }
 
     @Test
@@ -133,11 +134,10 @@ class PcmByteAlignerTest {
             totalAligned += aligned
         }
 
-        // After 10 reads of 101 bytes each:
-        // - Each prepares 102 bytes (1 carry + 101 new)
-        // - Each processes 102 bytes (51 samples)
-        // Total: 510 bytes aligned, no carry at end (odd+odd=even each pair)
-        assertEquals(510, totalAligned)
+        // After 10 reads of 101 bytes each (1010 bytes total, an even count):
+        // odd reads align 100 bytes and carry 1; carry-preceded reads align 102.
+        // Everything is consumed; no carry remains.
+        assertEquals(1010, totalAligned)
     }
 
     @Test
@@ -149,7 +149,7 @@ class PcmByteAlignerTest {
         val prepared1 = aligner.prepareRead(buffer, 0, 1)
         buffer[0] = 0x01.toByte()
         val aligned1 = aligner.finalizeRead(buffer, prepared1)
-        assertEquals(0, aligned1.toDouble())
+        assertEquals(0, aligned1)
         assertTrue(aligner.hasCarry)
 
         // Next read: prepare with carry
@@ -158,7 +158,7 @@ class PcmByteAlignerTest {
         buffer[1] = 0x02.toByte()
         buffer[2] = 0x03.toByte()
         val aligned2 = aligner.finalizeRead(buffer, prepared2)
-        assertEquals(2, aligned2.toDouble())
+        assertEquals(2, aligned2)
     }
 
     @Test
@@ -168,9 +168,9 @@ class PcmByteAlignerTest {
 
         // Read 0 bytes
         val prepared = aligner.prepareRead(buffer, 0, 0)
-        assertEquals(0.0, prepared.toDouble())
+        assertEquals(0, prepared)
 
         val aligned = aligner.finalizeRead(buffer, 0)
-        assertEquals(0, aligned.toDouble())
+        assertEquals(0, aligned)
     }
 }

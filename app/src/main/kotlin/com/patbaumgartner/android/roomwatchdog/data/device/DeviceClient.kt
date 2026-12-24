@@ -57,6 +57,7 @@ class DeviceClient(private val http: OkHttpClient) {
                 .build()
             http.newCall(request).execute().use { response ->
                 if (response.code == 401 || response.code == 403) throw DeviceException(DeviceException.Kind.Auth)
+                if (response.code == 409) throw DeviceException(DeviceException.Kind.Busy)
                 if (!response.isSuccessful) throw DeviceException(DeviceException.Kind.Unknown)
                 // A snapshot of the sensors is a few hundred bytes; anything larger is not this device.
                 json.decodeFromString<DeviceStatus>(response.peekBody(MAX_STATUS_BYTES).string())
