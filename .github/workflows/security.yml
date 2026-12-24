@@ -57,7 +57,14 @@ jobs:
       - name: Build analyzed sources
         run: |
           # CodeQL 2.27.6 cannot extract with Kotlin 2.5; use 2.4.21 only for this scan.
-          sed -i 's/^kotlin = "2.5.0"$/kotlin = "2.4.21"/' gradle/libs.versions.toml
+          # Rewrite any 2.x pin, then assert the substitution happened: a Dependabot
+          # Kotlin bump must fail this scan loudly, never silently analyse with an
+          # unsupported Kotlin (which extracts no source and passes vacuously).
+          sed -i -E 's/^kotlin = "2\.[0-9.]+"$/kotlin = "2.4.21"/' gradle/libs.versions.toml
+          grep -q '^kotlin = "2.4.21"$' gradle/libs.versions.toml || {
+            echo "::error::Kotlin downgrade for CodeQL failed. The catalog no longer matches the expected pattern; update the pin in .github/workflows/security.yml."
+            exit 1
+          }
           ./gradlew --no-daemon --no-build-cache :app:assembleDebug
 
       - name: Analyze
