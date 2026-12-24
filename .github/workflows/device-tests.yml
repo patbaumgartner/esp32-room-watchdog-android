@@ -13,12 +13,19 @@ name: Device test APKs
 #
 # These artifacts are for on-device instrumented testing only. They are NOT
 # published to `snapshot`, so myApps' release/snapshot asset selection is
-# unaffected. The app APK uses versionCode 2000001000 so it installs over any
-# published snapshot in the test user; do not install it over a real install.
+# unaffected. The app APK uses versionCode 2100000000 + this workflow's run
+# number, which stays above every snapshot code (2000000000 + the release
+# workflow's run number) so it can install over any published snapshot in the
+# throwaway test user; do not install it over a real install.
+#
+# Trade-off, accepted deliberately: a debug build is debuggable and is signed
+# with the release key, because Android checks signer identity across users and
+# a debug-signed test build cannot instrument the release-signed app next to it.
+# Only install these in a throwaway Android user, and restore the published
+# build afterwards with `adb install -r -d` (permitted: the test build is
+# debuggable and carries the same release signature).
 
 on:
-  push:
-    branches: [fix/fleet-typography]
   workflow_dispatch:
 
 permissions:
@@ -70,7 +77,7 @@ jobs:
       - name: Build app and androidTest APKs
         run: |
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest \
-            -PversionCode=2000001000 -PversionName=device-test
+            -PversionCode=$((2100000000 + GITHUB_RUN_NUMBER)) -PversionName=device-test
 
       - name: Sign both APKs with the release key
         env:
@@ -103,7 +110,7 @@ jobs:
           {
             echo "Release-signed debug app + androidTest APKs for on-device instrumented tests (commit ${GITHUB_SHA})."
             echo
-            echo "Not for normal installation: the app APK is a debug build with versionCode 2000001000."
+            echo "Not for normal installation: the app APK is a debug build with versionCode 2100000000 + this run's number."
             echo "Install both APKs into a throwaway Android user, then run:"
             echo "  adb shell am instrument -w <package>.test/androidx.test.runner.AndroidJUnitRunner"
             echo "These assets are intentionally separate from the `snapshot` release used by myApps."
