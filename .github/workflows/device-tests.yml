@@ -110,7 +110,7 @@ jobs:
           {
             echo "Release-signed debug app + androidTest APKs for on-device instrumented tests (commit ${GITHUB_SHA})."
             echo
-            echo "Not for normal installation: the app APK is a debug build with versionCode 2100000000 + this run's number."
+            echo "Not for normal install: debug build, versionCode 2100000000 + this run."
             echo "Install both APKs into a throwaway Android user, then run:"
             echo "  adb shell am instrument -w <package>.test/androidx.test.runner.AndroidJUnitRunner"
             echo "These assets are intentionally separate from the `snapshot` release used by myApps."

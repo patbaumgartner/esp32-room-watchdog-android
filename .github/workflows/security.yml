@@ -62,7 +62,7 @@ jobs:
           # unsupported Kotlin (which extracts no source and passes vacuously).
           sed -i -E 's/^kotlin = "2\.[0-9.]+"$/kotlin = "2.4.21"/' gradle/libs.versions.toml
           grep -q '^kotlin = "2.4.21"$' gradle/libs.versions.toml || {
-            echo "::error::Kotlin downgrade for CodeQL failed. The catalog no longer matches the expected pattern; update the pin in .github/workflows/security.yml."
+            echo "::error::Kotlin downgrade failed. Update CodeQL pin in security.yml if Kotlin version changed."
             exit 1
           }
           ./gradlew --no-daemon --no-build-cache :app:assembleDebug
