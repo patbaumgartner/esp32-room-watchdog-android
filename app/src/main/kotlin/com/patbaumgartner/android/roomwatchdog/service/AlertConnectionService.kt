@@ -13,7 +13,7 @@ import androidx.core.content.getSystemService
 import com.patbaumgartner.android.roomwatchdog.AppVisibility
 import com.patbaumgartner.android.roomwatchdog.R
 import com.patbaumgartner.android.roomwatchdog.RoomWatchdogApp
-import com.patbaumgartner.android.roomwatchdog.data.gotify.MAX_MESSAGES
+import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyClient.Companion.MAX_MESSAGES
 import com.patbaumgartner.android.roomwatchdog.data.gotify.toWatchdogEvent
 import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyStream
 import com.patbaumgartner.android.roomwatchdog.data.model.WatchdogEvent

@@ -33,7 +33,7 @@ class DeviceClientIntegrationTest {
             .setResponseCode(200)
             .setBody("{\"presence\":true}")
 
-        mockWebServer.enqueResponse(response)
+        mockWebServer.enqueue(response)
         val result = client.status(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue("200 should succeed", result.isSuccess)
@@ -41,7 +41,7 @@ class DeviceClientIntegrationTest {
 
     @Test
     fun `status 401 response maps to Auth`() = runBlocking {
-        mockWebServer.enqueResponse(MockResponse().setResponseCode(401))
+        mockWebServer.enqueue(MockResponse().setResponseCode(401))
         val result = client.status(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue(result.isFailure)
@@ -54,7 +54,7 @@ class DeviceClientIntegrationTest {
 
     @Test
     fun `status 403 response maps to Auth`() = runBlocking {
-        mockWebServer.enqueResponse(MockResponse().setResponseCode(403))
+        mockWebServer.enqueue(MockResponse().setResponseCode(403))
         val result = client.status(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue(result.isFailure)
@@ -67,7 +67,7 @@ class DeviceClientIntegrationTest {
 
     @Test
     fun `status 409 response maps to Busy`() = runBlocking {
-        mockWebServer.enqueResponse(MockResponse().setResponseCode(409))
+        mockWebServer.enqueue(MockResponse().setResponseCode(409))
         val result = client.status(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue(result.isFailure)
@@ -80,7 +80,7 @@ class DeviceClientIntegrationTest {
 
     @Test
     fun `status 500 response maps to Unknown`() = runBlocking {
-        mockWebServer.enqueResponse(MockResponse().setResponseCode(500))
+        mockWebServer.enqueue(MockResponse().setResponseCode(500))
         val result = client.status(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue(result.isFailure)
@@ -93,7 +93,7 @@ class DeviceClientIntegrationTest {
 
     @Test
     fun `calibrate 409 response maps to Busy`() = runBlocking {
-        mockWebServer.enqueResponse(MockResponse().setResponseCode(409))
+        mockWebServer.enqueue(MockResponse().setResponseCode(409))
         val result = client.calibrate(mockWebServer.url("/").toString(), "test-token")
 
         assertTrue(result.isFailure)
