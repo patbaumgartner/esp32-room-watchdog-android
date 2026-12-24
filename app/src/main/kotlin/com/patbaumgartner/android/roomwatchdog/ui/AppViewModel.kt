@@ -394,6 +394,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     apiToken = setup.apiToken,
                     gotifyUrl = setup.gotifyUrl,
                     gotifyClientToken = setup.clientToken,
+                    lastMessageId = settings.current.lastMessageId,
                 ),
             )
             updateSetup { copy(busy = false, error = null) }
