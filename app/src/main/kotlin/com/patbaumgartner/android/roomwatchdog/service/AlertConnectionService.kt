@@ -13,6 +13,7 @@ import androidx.core.content.getSystemService
 import com.patbaumgartner.android.roomwatchdog.AppVisibility
 import com.patbaumgartner.android.roomwatchdog.R
 import com.patbaumgartner.android.roomwatchdog.RoomWatchdogApp
+import com.patbaumgartner.android.roomwatchdog.data.gotify.MAX_MESSAGES
 import com.patbaumgartner.android.roomwatchdog.data.gotify.toWatchdogEvent
 import com.patbaumgartner.android.roomwatchdog.data.gotify.GotifyStream
 import com.patbaumgartner.android.roomwatchdog.data.model.WatchdogEvent
@@ -20,7 +21,6 @@ import com.patbaumgartner.android.roomwatchdog.data.model.WatchdogEventType
 import com.patbaumgartner.android.roomwatchdog.data.settings.WatchdogConfig
 import com.patbaumgartner.android.roomwatchdog.notifications.AlertNotifier
 import kotlin.math.min
-import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,7 +120,6 @@ class AlertConnectionService : Service() {
         }
     }
 
-    @Synchronized
     private fun scheduleReconnect() {
         if (reconnectJob?.isActive == true) return
         state.value = ConnectionState.Reconnecting
@@ -135,10 +134,22 @@ class AlertConnectionService : Service() {
     private suspend fun syncMissed(config: WatchdogConfig) {
         val since = app.container.settings.current.lastMessageId
         if (since <= 0) return
-        app.container.gotifyClient
-            .messagesSince(config.gotifyUrl, config.gotifyClientToken, since)
-            .getOrNull()
-            ?.forEach { handle(it.toWatchdogEvent(), config) }
+        var currentSince = since
+        var hasMore = true
+        while (hasMore) {
+            val messages = app.container.gotifyClient
+                .messagesSince(config.gotifyUrl, config.gotifyClientToken, currentSince)
+                .getOrNull()
+                ?: break
+            val filtered = messages.filter { it.id > currentSince }
+            if (filtered.isEmpty()) break
+            hasMore = messages.size == MAX_MESSAGES
+            filtered.forEach { handle(it.toWatchdogEvent(), config) }
+            // Advance cursor past the oldest fetched message for next page
+            val oldestFetchedId = messages.first().id
+            app.container.settings.rememberMessageId(oldestFetchedId - 1)
+            currentSince = oldestFetchedId - 1
+        }
     }
 
     private fun handle(event: WatchdogEvent, config: WatchdogConfig) {
@@ -211,16 +222,7 @@ class AlertConnectionService : Service() {
         networkCallback = null
     }
 
-    private fun backoffMillis(attempt: Int): Long {
-        val exponential = MIN_BACKOFF_MS * 2.0.pow(attempt)
-        val capped = min(exponential, MAX_BACKOFF_MS.toDouble()).toLong()
-        return capped + (0..JITTER_MS).random()
-    }
-
     companion object {
-        private const val MIN_BACKOFF_MS = 5_000L
-        private const val MAX_BACKOFF_MS = 20 * 60 * 1000L
-        private const val JITTER_MS = 2_000L
         private const val HANDSHAKE_TIMEOUT_MS = 20_000L
 
         /** The connection state drives the ongoing notification; nothing outside the service sets it. */
