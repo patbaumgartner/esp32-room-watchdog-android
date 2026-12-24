@@ -71,6 +71,7 @@ class PcmStreamSession(
 
     private val recorder = M4aRecorder(recordingStore.directory)
     private val noiseFilter = NoiseFilter(DeviceClient.SAMPLE_RATE)
+    private val byteAligner = PcmByteAligner()
 
     @Volatile
     private var recordingRequested = false
@@ -152,6 +153,7 @@ class PcmStreamSession(
                 track = buildTrack().apply { play() }
                 activeTrack = track
                 noiseFilter.reset()
+                byteAligner.reset()
                 requestFocus()
                 AppVisibility.onListeningStarted()
                 _status.update {
@@ -165,12 +167,33 @@ class PcmStreamSession(
                 val buffer = ByteArray(BUFFER_BYTES)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val read = source.read(buffer)
+
+                    // If we have a carry byte from previous read, prepend it by shifting buffer
+                    // and reading into the remaining space
+                    val read = if (byteAligner.hasCarry) {
+                        // Shift all bytes left by one, discarding position 0
+                        for (i in 0 until buffer.size - 1) {
+                            buffer[i] = buffer[i + 1]
+                        }
+                        // Read into the end of the buffer (starting at position 1)
+                        source.read(buffer, 1, buffer.size - 1)
+                    } else {
+                        source.read(buffer, 0, buffer.size)
+                    }
+
                     if (read <= 0) break
 
-                    if (noiseFilterEnabled) noiseFilter.process(buffer, read)
-                    track.write(buffer, 0, read)
-                    _level.value = levelOf(buffer, read)
+                    // Calculate total length: 1 if we have carry, plus the read
+                    // Note: hasCarry refers to the state BEFORE this read (from previous finalizeRead)
+                    val totalLength = if (byteAligner.hasCarry) read + 1 else read
+                    val alignedBytes = byteAligner.finalizeRead(buffer, totalLength, 0)
+
+                    // Only process/emit whole 16-bit samples
+                    if (alignedBytes > 0) {
+                        if (noiseFilterEnabled) noiseFilter.process(buffer, alignedBytes)
+                        track.write(buffer, 0, alignedBytes)
+                        _level.value = levelOf(buffer, alignedBytes)
+                    }
 
                     val learning = noiseFilterEnabled && noiseFilter.isLearning
                     if (learning != _status.value.noiseLearning) {
@@ -189,7 +212,7 @@ class PcmStreamSession(
                     }
                     if (recorder.isRecording) {
                         if (recordingRequested) {
-                            recorder.feed(buffer, read)
+                            recorder.feed(buffer, alignedBytes)
                         } else {
                             finishRecording(recordingStartedAt)
                             _status.update {
