@@ -1,5 +1,6 @@
 package com.patbaumgartner.android.roomwatchdog.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -35,17 +36,17 @@ private val LightScheme = lightColorScheme(
     onPrimaryContainer = OnBrandCyan,
     secondary = BrandCyanDeep,
     onSecondary = OnBrandCyan,
-    secondaryContainer = Color(0xFFD7F3FC),
+    secondaryContainer = CyanContainer,
     onSecondaryContainer = OnBrandCyan,
-    tertiaryContainer = Color(0xFFD7F3FC),
+    tertiaryContainer = CyanContainer,
     onTertiaryContainer = OnBrandCyan,
-    outline = Color(0xFF6C797E),
-    outlineVariant = Color(0xFFCEDDE2),
+    outline = OutlineMuted,
+    outlineVariant = OutlineFaint,
     background = Porcelain,
     onBackground = Ink,
     surface = Porcelain,
     onSurface = Ink,
-    surfaceContainerHighest = Color(0xFFE2E8E8),
+    surfaceContainerHighest = SurfaceHighest,
     surfaceVariant = PorcelainRaised,
     onSurfaceVariant = InkMuted,
     error = CoralDeep,
@@ -55,20 +56,20 @@ private val DarkScheme = darkColorScheme(
     primary = BrandCyan,
     onPrimary = OnBrandCyan,
     primaryContainer = BrandCyanDeep,
-    onPrimaryContainer = Color.White,
+    onPrimaryContainer = PorcelainRaised,
     secondary = BrandCyanLight,
     onSecondary = OnBrandCyan,
-    secondaryContainer = Color(0xFF123642),
+    secondaryContainer = CyanContainerDark,
     onSecondaryContainer = BrandCyanLight,
-    tertiaryContainer = Color(0xFF123642),
+    tertiaryContainer = CyanContainerDark,
     onTertiaryContainer = BrandCyanLight,
-    outline = Color(0xFF8A9BA1),
-    outlineVariant = Color(0xFF3B4B51),
+    outline = OutlineMutedDark,
+    outlineVariant = OutlineFaintDark,
     background = Graphite,
     onBackground = Bone,
     surface = Graphite,
     onSurface = Bone,
-    surfaceContainerHighest = Color(0xFF3B4B51),
+    surfaceContainerHighest = OutlineFaintDark, // 0xFF3B4B51 == OutlineFaintDark
     surfaceVariant = GraphiteRaised,
     onSurfaceVariant = BoneMuted,
     error = CoralLight,
@@ -196,7 +197,7 @@ internal val WatchdogTypography: Typography = typography(WatchdogFontFamily)
 
 @Composable
 fun RoomWatchdogTheme(
-    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val accents = if (darkTheme) {
