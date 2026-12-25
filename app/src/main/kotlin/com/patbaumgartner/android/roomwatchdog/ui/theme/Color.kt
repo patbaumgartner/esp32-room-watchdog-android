@@ -31,3 +31,12 @@ val Amber = Color(0xFF9A6B10)
 val AmberLight = Color(0xFFE0B45C)
 val RecordRed = Color(0xFFC0392B)
 val RecordRedLight = Color(0xFFE86B5C)
+
+// Fleet-shared color tokens
+val CyanContainer = Color(0xFFD7F3FC)
+val CyanContainerDark = Color(0xFF123642)
+val OutlineMuted = Color(0xFF6C797E)
+val OutlineFaint = Color(0xFFCEDDE2)
+val OutlineMutedDark = Color(0xFF8A9BA1)
+val OutlineFaintDark = Color(0xFF3B4B51)
+val SurfaceHighest = Color(0xFFE2E8E8)
