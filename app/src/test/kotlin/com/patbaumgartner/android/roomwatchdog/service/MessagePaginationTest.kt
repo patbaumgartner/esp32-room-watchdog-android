@@ -85,13 +85,16 @@ class MessagePaginationTest {
     fun `oldest messages are reachable with proper cursor progression`() {
         var cursor: Long? = 0L
         val allFetched = mutableListOf<Long>()
+        var remaining = 450
 
         // Simulate fetching pages until exhausted
         while (cursor != null) {
+            val pageSize = minOf(200, remaining)
             val fakePage = generateSequence((cursor + 1).toLong()) { it + 1 }
-                .take(200)
+                .take(pageSize)
                 .map { GotifyMessage(id = it) }
                 .toList()
+            remaining -= fakePage.size
 
             allFetched.addAll(fakePage.map { it.id })
 
@@ -102,6 +105,7 @@ class MessagePaginationTest {
         // Verify no gaps - oldest (1) should be reachable
         assertEquals(true, allFetched.contains(1L) || allFetched.first() == 1L)
         assertEquals(true, allFetched.firstOrNull()!! >= 1L)
+        assertEquals(450, allFetched.size)
     }
 
     @Test
