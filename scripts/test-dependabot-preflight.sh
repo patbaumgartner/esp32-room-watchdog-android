@@ -6,9 +6,30 @@ workflow="$repo_root/.github/workflows/dependabot-auto-merge.yml"
 work="$(mktemp -d "${TMPDIR:-/tmp}/room-watchdog-dependabot-preflight.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 
+# Fleet standard: the fail-closed rules preflight is gated to patch/minor
+# updates and reads only the metadata endpoint with GITHUB_TOKEN; the merge
+# step uses the guarded AUTO_MERGE_TOKEN. Both gates share one condition.
+for step in 'Verify main requires the aggregate CI check' 'Enable auto-merge for patch and minor updates'; do
+    if ! grep -Fq "      - name: $step" "$workflow"; then
+        printf 'FAIL: fleet workflow is missing the step %q\n' "$step" >&2
+        exit 1
+    fi
+done
+gate_count="$(grep -Fxc "        if: >-" "$workflow" || true)"
+if [ "$gate_count" -ne 2 ]; then
+    printf 'FAIL: expected exactly two gated steps (preflight and merge), found %s\n' "$gate_count" >&2
+    exit 1
+fi
+patch_count="$(grep -Fc "steps.metadata.outputs.update-type == 'version-update:semver-patch'" "$workflow" || true)"
+minor_count="$(grep -Fc "|| steps.metadata.outputs.update-type == 'version-update:semver-minor'" "$workflow" || true)"
+if [ "$patch_count" -ne 2 ] || [ "$minor_count" -ne 2 ]; then
+    printf 'FAIL: preflight and merge must both carry the canonical patch/minor condition\n' >&2
+    exit 1
+fi
+
 preflight="$work/preflight.sh"
 awk '
-    /^      - name: Verify required check protection$/ { in_step = 1 }
+    /^      - name: Verify main requires the aggregate CI check$/ { in_step = 1 }
     in_step && /^        run: \|$/ { in_run = 1; next }
     in_run && /^      - name: Enable auto-merge/ { exit }
     in_run {
@@ -36,7 +57,7 @@ awk '
         print
     }
 ' "$workflow" > "$merge"
-if ! grep -Fq 'UPDATE_TYPE' "$merge"; then
+if ! grep -Fq "gh pr merge --auto --rebase \"\$PR_URL\"" "$merge"; then
     printf 'FAIL: could not extract the real Dependabot merge guard from %s\n' "$workflow" >&2
     exit 1
 fi
@@ -108,7 +129,7 @@ run_case() {
         PATH="$work/bin:$PATH" \
         GITHUB_REPOSITORY='owner/repo' \
         RUNNER_TEMP="$case_dir" \
-        REQUIRED_CHECK='Test, lint, and package' \
+        REQUIRED_CONTEXT='Test, lint, and package' \
         GH_TOKEN='test-token' \
         MOCK_GH_MODE="$mode" \
         MOCK_RULES="$fixture" \
@@ -135,7 +156,7 @@ run_case() {
 
 required="$work/required.json"
 write_rules "$required" 'Test, lint, and package'
-run_case 'required-context' 'rules' "$required" 'success'
+run_case 'required-context' 'rules' "$required" 'success' "Active main branch rules require 'Test, lint, and package'."
 
 second_page="$work/second-page.json"
 jq -n '
@@ -160,17 +181,15 @@ empty="$work/empty.json"
 printf '[[]]\n' > "$empty"
 run_case 'empty-rules' 'rules' "$empty" 'failure'
 
-run_case 'api-failure' 'api-failure' 'unused' 'failure' 'Unable to read active main branch rules'
+run_case 'api-failure' 'api-failure' 'unused' 'failure' 'Could not read main branch-rules metadata'
 
 run_merge_case() {
     local name="$1"
-    local update_type="$2"
-    local expect_merge="$3"
+    local expect_merge="$2"
     local log="$work/merge-$name.log"
     local output
     output="$(
         PATH="$work/bin:$PATH" \
-        UPDATE_TYPE="$update_type" \
         PR_URL='https://example.invalid/pull/1' \
         GH_TOKEN='test-token' \
         MOCK_MERGE_LOG="$log" \
@@ -190,17 +209,12 @@ run_merge_case() {
     printf 'PASS: merge-%s\n' "$name"
 }
 
-run_merge_case 'patch' 'version-update:semver-patch' 'yes'
-run_merge_case 'minor' 'version-update:semver-minor' 'yes'
-run_merge_case 'major' 'version-update:semver-major' 'no'
-run_merge_case 'empty' '' 'no'
-run_merge_case 'unknown' 'unexpected-metadata' 'no'
+run_merge_case 'patch' 'yes'
 
 missing_log="$work/merge-missing-token.log"
 set +e
 missing_output="$(
     PATH="$work/bin:$PATH" \
-    UPDATE_TYPE='version-update:semver-patch' \
     PR_URL='https://example.invalid/pull/1' \
     GH_TOKEN='' \
     MOCK_MERGE_LOG="$missing_log" \
@@ -213,7 +227,7 @@ if [ "$missing_rc" -eq 0 ] || [ -s "$missing_log" ]; then
     printf 'FAIL: an empty AUTO_MERGE_TOKEN did not stop the merge\n' >&2
     exit 1
 fi
-if ! grep -Fq 'AUTO_MERGE_TOKEN is missing or empty' <<< "$missing_output"; then
+if ! grep -Fq 'AUTO_MERGE_TOKEN is empty or not configured' <<< "$missing_output"; then
     printf 'FAIL: missing-token error is not actionable\n' >&2
     exit 1
 fi

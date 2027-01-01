@@ -19,8 +19,9 @@ require_line '    name: Test, lint, and package'
 require_line "    if: \${{ always() }}"
 require_line '    needs: [build, instrumented]'
 require_line '    timeout-minutes: 5'
-require_line "test \"\${{ needs.build.result }}\" = \"success\""
-require_line "test \"\${{ needs.instrumented.result }}\" = \"success\""
+require_line "BUILD_RESULT: \${{ needs.build.result }}"
+require_line "INSTRUMENTED_RESULT: \${{ needs.instrumented.result }}"
+require_line "exit \"\$failed\""
 require_line 'connectedDebugAndroidTest'
 require_line 'app/build/outputs/androidTest-results/'
 
