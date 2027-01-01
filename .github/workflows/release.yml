@@ -107,8 +107,21 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/snapshot" > /dev/null 2>&1; then
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot"
           fi
-          gh release create snapshot --repo "$GITHUB_REPOSITORY" --title "Snapshot" \
-            --prerelease --target "$GITHUB_SHA" --notes-file "$notes" dist/*
+          # The delete→create sequence races GitHub's release backend: it
+          # intermittently answers 500 or 422 moments after a release with the
+          # same tag was deleted. Retry with backoff — a failed create leaves
+          # the repo without ANY snapshot release.
+          create_ok=0
+          for attempt in 1 2 3 4 5; do
+            if gh release create snapshot --repo "$GITHUB_REPOSITORY" --title "Snapshot" \
+              --prerelease --target "$GITHUB_SHA" --notes-file "$notes" dist/*; then
+              create_ok=1
+              break
+            fi
+            echo "::warning::snapshot release create failed (attempt $attempt), retrying in 15s"
+            sleep 15
+          done
+          [ "$create_ok" = "1" ] || { echo "::error::snapshot release create failed after 5 attempts"; exit 1; }
 
   release:
     name: Release build (tag)
@@ -149,12 +162,38 @@ jobs:
           chmod 600 "$RUNNER_TEMP/room-watchdog-release.keystore"
           echo "SR_KEYSTORE_FILE=$RUNNER_TEMP/room-watchdog-release.keystore" >> "$GITHUB_ENV"
 
-      - name: Derive version from tag
+      - name: Derive and validate version from tag
         id: version
         run: |
           name="${GITHUB_REF_NAME#v}"
+          # Validate tag format: vX.Y.Z where X>=0, Y<=99, Z<=99, result < 2000000000
+          if [[ ! "$name" =~ ^[0-9]+$ ]]; then
+            echo "::error::Tag suffix '$name' is not numeric"
+            exit 1
+          fi
           IFS='.' read -r major minor patch <<< "$name"
+          if [[ -z "$major" || -z "$minor" || -z "$patch" ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not have exactly 3 dot-separated components"
+            exit 1
+          fi
+          # Reject leading zeros (e.g., v01.2.3)
+          for component in "$major" "$minor" "$patch"; do
+            if [[ "$component" =~ ^0[0-9]+$ ]]; then
+              echo "::error::Component '$component' has leading zero"
+              exit 1
+            fi
+          done
+          # Reject minor/patch > 99
+          if [[ "$minor" -gt 99 || "$patch" -gt 99 ]]; then
+            echo "::error::Minor or patch component exceeds 99 (max supported is v99.99.99)"
+            exit 1
+          fi
           code=$((major * 10000 + minor * 100 + patch))
+          # Reject versionCode >= 2000000000 (snapshot base)
+          if [[ "$code" -ge 2000000000 ]]; then
+            echo "::error::Version code $code >= 2000000000 (snapshot base); use a tag with lower version"
+            exit 1
+          fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "Building version $name (versionCode $code) from tag $GITHUB_REF_NAME"

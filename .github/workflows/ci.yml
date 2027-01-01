@@ -128,8 +128,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Require build and instrumented success
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          INSTRUMENTED_RESULT: ${{ needs.instrumented.result }}
         run: |
-          echo "Build result: ${{ needs.build.result }}"
-          echo "Instrumented result: ${{ needs.instrumented.result }}"
-          test "${{ needs.build.result }}" = "success"
-          test "${{ needs.instrumented.result }}" = "success"
+          set -euo pipefail
+          failed=0
+          if [ "$BUILD_RESULT" != "success" ]; then
+            echo "::error::Build and unit tests did not succeed: $BUILD_RESULT"
+            failed=1
+          fi
+          if [ "$INSTRUMENTED_RESULT" != "success" ]; then
+            echo "::error::Instrumented tests did not succeed: $INSTRUMENTED_RESULT"
+            failed=1
+          fi
+          if [ "$failed" -eq 0 ]; then
+            echo "Build, unit tests, and instrumented tests all succeeded."
+          fi
+          exit "$failed"
